@@ -1,7 +1,7 @@
 use lectover::config::SecretRef;
 use lectover::ghost::{
-    domain_of_url, fetch_post, list_posts, post_api_url, require_public, slug_from_arg, DateRange,
-    GhostConfig, HttpReply, Post,
+    domain_of_url, fetch_post, list_posts, page_api_url, post_api_url, require_public,
+    slug_from_arg, DateRange, GhostConfig, HttpReply, Post,
 };
 use lectover::settings::SiteSettings;
 use std::collections::HashMap;
@@ -131,7 +131,58 @@ fn fetch_post_404_exits_with_slug() {
         })
     };
     let err = fetch_post(&cfg("u", "k"), "gone", &get).unwrap_err();
-    assert_eq!(err.to_string(), "post not found: gone");
+    assert_eq!(err.to_string(), "no post or page found: gone");
+}
+
+#[test]
+fn page_api_url_format() {
+    assert_eq!(
+        page_api_url(&cfg("https://olten.jetzt", "k"), "a-b"),
+        "https://olten.jetzt/ghost/api/content/pages/slug/a-b/?key=k&formats=html&include=authors"
+    );
+}
+
+#[test]
+fn fetch_post_falls_back_to_page_without_byline() {
+    let get = |url: &str| {
+        let (status, body) = if url.contains("/pages/slug/faq/") {
+            (
+                200,
+                r#"{"pages":[{"slug":"faq","title":"FAQ","html":"<p>x</p>","visibility":"public",
+                    "updated_at":"2026-07-06T15:05:12.000+02:00",
+                    "published_at":"2024-09-22T17:28:00.000+02:00","authors":[{"name":"A"}]}]}"#,
+            )
+        } else {
+            (404, "")
+        };
+        Ok(HttpReply {
+            status,
+            body: body.into(),
+        })
+    };
+    let page = fetch_post(&cfg("u", "k"), "faq", &get).unwrap();
+    assert_eq!(page.html, "<p>x</p>");
+    assert_eq!(page.updated_at, "2026-07-06T15:05:12.000+02:00");
+    assert_eq!(
+        lectover::script::intro_text(&page).as_deref(),
+        Some("Sie hören: «FAQ».")
+    );
+}
+
+#[test]
+fn fetch_post_asks_for_a_page_only_after_404() {
+    for (status, requests) in [(200, 1), (403, 1), (404, 2)] {
+        let calls = std::cell::Cell::new(0);
+        let get = |_url: &str| {
+            calls.set(calls.get() + 1);
+            Ok(HttpReply {
+                status,
+                body: br#"{"posts":[{"slug":"a"}]}"#.to_vec(),
+            })
+        };
+        let _ = fetch_post(&cfg("u", "k"), "a", &get);
+        assert_eq!(calls.get(), requests, "status {status}");
+    }
 }
 
 #[test]

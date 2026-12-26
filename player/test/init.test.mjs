@@ -27,7 +27,13 @@ async function setup({ html = fixtureHtml(), extra = {}, voices = ["erzaehler"],
 
 const run = (s, audio = new FakeAudio()) => s.v.init(s.win, s.script, { createAudio: () => audio });
 
-test("no post-template body: no fetch, null", async () => {
+test("static page: player starts, link before the first block", async () => {
+  const s = await setup({ pageOpts: { bodyClass: "page-template page-faq", byline: false } });
+  assert.ok(await run(s));
+  assert.ok(s.blocks[0].el.previousElementSibling.querySelector(".lo-listen"));
+});
+
+test("neither post nor page body: no fetch, null", async () => {
   const s = await setup({ pageOpts: { bodyClass: "home-template" } });
   const before = s.doc.documentElement.outerHTML;
   assert.equal(await run(s), null);

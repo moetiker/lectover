@@ -65,9 +65,9 @@ A forced aligner gives the time of every word.
 
 The result is an Ogg/Opus file, an MP3 copy (64 kbps, 24 kHz mono) and a JSON file of word timings per voice, plus a `manifest.json`, under `<deploy tree>/<domain>/<slug>/`.
 File names carry a content hash, `<voice>.<hash>.ogg`, `<voice>.<hash>.mp3` and `<voice>.<hash>.json`; the Ogg and the timings share one hash.
-The player script plays the audio on the post page and highlights the spoken word; **render** writes it as `<deploy tree>/lectover.js`.
+The player script plays the audio on the post or static page and highlights the spoken word; **render** writes it as `<deploy tree>/lectover.js`.
 
-Every recording opens with a spoken intro naming the title, the authors and the publication date, followed by the site's `intro.wav`.
+Every recording opens with a spoken intro naming the title, the authors and the publication date (for a static page only the title), followed by the site's `intro.wav`.
 An `<hr>` in the post plays `break.wav`, or `intro.wav` when there is no `break.wav`.
 An HTML comment that starts with `AUDIO ONLY` is spoken where it stands and not shown on the page; blank lines in it separate paragraphs, and a line of three or more `-` plays the break sound.
 
@@ -92,12 +92,14 @@ Options shared by several commands:
 
 ## render POST
 
-Renders a public post, given as URL or slug, or a local file into the deploy tree.
+Renders a public post or static page, given as URL or slug, or a local file into the deploy tree.
+A slug that names both a post and a page selects the post.
 A *POST* naming an existing file (`.md`, `.markdown`, `.html`, `.htm`, any other file read as Markdown) is loaded from disk without Ghost: Markdown is converted to HTML, raw HTML and comments pass through, and of a full HTML document only the `<body>` is used.
 For a local file **render** also writes the dev page (see **dev build**) from the text it read.
 
 Without *POST*, **--since** and/or **--until** render every public post of the site published in that range, both dates inclusive, oldest first; without **--since** the site's `since` is the first date.
 The date is the one the site shows (Ghost's site-local time).
+Static pages are not included.
 Members-only and paid posts are skipped with a note, drafts are not listed.
 The models load once; a post that fails is reported, the next one rendered, and the command exits with an error naming the failed posts.
 
