@@ -27,8 +27,8 @@ pub struct Cli {
 
 #[derive(Debug, Subcommand)]
 pub enum Commands {
-    /// Render a public Ghost post, or a local Markdown/HTML file, in one or more voices into
-    /// the site output.
+    /// Render a public Ghost post or page, or a local Markdown/HTML file, in one or more voices
+    /// into the site output.
     Render(RenderArgs),
     /// Manage the GGUF model files.
     #[command(subcommand)]

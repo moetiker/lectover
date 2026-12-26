@@ -93,8 +93,17 @@ pub fn slug_from_arg(arg: &str) -> Result<String> {
 }
 
 pub fn post_api_url(cfg: &GhostConfig, slug: &str) -> String {
+    slug_api_url(cfg, "posts", slug)
+}
+
+/// Ghost serves static pages from an endpoint of their own; `posts` answers 404 for them.
+pub fn page_api_url(cfg: &GhostConfig, slug: &str) -> String {
+    slug_api_url(cfg, "pages", slug)
+}
+
+fn slug_api_url(cfg: &GhostConfig, resource: &str, slug: &str) -> String {
     format!(
-        "{}/ghost/api/content/posts/slug/{}/?key={}&formats=html&include=authors",
+        "{}/ghost/api/content/{resource}/slug/{}/?key={}&formats=html&include=authors",
         cfg.url,
         utf8_percent_encode(slug, QUOTE),
         utf8_percent_encode(&cfg.key, QUOTE)
@@ -222,32 +231,47 @@ pub fn list_posts(
     Ok(PostListing { public, not_public })
 }
 
-/// Fetch a post by slug. `get` performs the HTTP GET and returns `Err` only for
-/// transport failures (its message must not contain the request URL: it holds the key).
+/// Fetch a post by slug, or the static page of that slug when there is no such post.
+/// `get` performs the HTTP GET and returns `Err` only for transport failures (its message
+/// must not contain the request URL: it holds the key).
+///
+/// A page comes back without authors and publication date. Ghost reports both, but themes
+/// do not show them on a page, and the intro would read out a byline the reader cannot see.
 pub fn fetch_post(
     cfg: &GhostConfig,
     slug: &str,
     get: &dyn Fn(&str) -> Result<HttpReply>,
 ) -> Result<Post> {
-    let reply = get(&post_api_url(cfg, slug))
-        .map_err(|e| anyhow!("cannot reach Ghost at {}: {e}", cfg.url))?;
+    let request =
+        |url: &str| get(url).map_err(|e| anyhow!("cannot reach Ghost at {}: {e}", cfg.url));
+    let mut reply = request(&post_api_url(cfg, slug))?;
+    let is_page = reply.status == 404;
+    if is_page {
+        reply = request(&page_api_url(cfg, slug))?;
+    }
     match reply.status {
         200..=299 => {}
-        404 => bail!("post not found: {slug}"),
+        404 => bail!("no post or page found: {slug}"),
         // Do not echo the URL: it contains the API key.
         code => bail!("Ghost API error {code} for slug {slug}"),
     }
     #[derive(Deserialize)]
     struct Envelope {
-        #[serde(default)]
+        #[serde(default, alias = "pages")]
         posts: Vec<Post>,
     }
     let env: Envelope = serde_json::from_slice(&reply.body)
         .map_err(|e| anyhow!("invalid Ghost API response for slug {slug}: {e}"))?;
-    env.posts
+    let mut post = env
+        .posts
         .into_iter()
         .next()
-        .ok_or_else(|| anyhow!("post not found: {slug}"))
+        .ok_or_else(|| anyhow!("no post or page found: {slug}"))?;
+    if is_page {
+        post.authors.clear();
+        post.published_at.clear();
+    }
+    Ok(post)
 }
 
 pub fn require_public(post: &Post) -> Result<()> {

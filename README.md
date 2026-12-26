@@ -267,6 +267,10 @@ are used, else the first voice in the registry. Other options: `--site DOMAIN`
 `--lexicon FILE` (default: the site's lexicon), `--sounds DIR` (default: the
 site's sounds).
 
+A static Ghost page is rendered the same way, by URL or slug
+(`lectover render https://olten.jetzt/impressum/`). Its intro speaks the title
+only, without authors and date.
+
 ### Rendering several posts
 
 Instead of a post, `--since DATE` and/or `--until DATE` (`YYYY-MM-DD`, both
@@ -284,7 +288,8 @@ open. The posts are listed before rendering; members-only and paid posts are
 skipped with a note. The models load once for all posts, and the cache makes
 an unchanged post cost about 20 s per voice. A post that fails is reported and
 the next one rendered; the command then exits with an error naming the failed
-posts. Drafts are not listed: render them from a local file. The local-file
+posts. Static pages are not listed: render them one by one. Drafts are not
+listed either: render them from a local file. The local-file
 options (`--title`, `--author`, `--date`, `--slug`) do not apply.
 
 Each chunk is generated, transcribed and compared with its text; a take

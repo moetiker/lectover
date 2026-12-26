@@ -1195,7 +1195,9 @@
 
   function run(win, script, opts) {
     var doc = win.document;
-    if (!doc.body || !doc.body.classList.contains("post-template")) return null;
+    // Ghost's body_class: "post-template" on a post, "page-template" on a static page.
+    var cls = doc.body && doc.body.classList;
+    if (!cls || !(cls.contains("post-template") || cls.contains("page-template"))) return null;
     var audio = opts.createAudio ? opts.createAudio() : new win.Audio();
     var attr = function (name) { return script && script.getAttribute ? script.getAttribute(name) : null; };
     var canOgg = !!audio.canPlayType("audio/ogg; codecs=opus");
